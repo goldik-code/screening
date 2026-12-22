@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeviceHub</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:#e9eef2;--card:#fff;--ink:#14232e;--mute:#526675;--acc:#0b6e8a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#10202a;--card:#1a2f3b;--ink:#e7f0f4;--mute:#9fb6c2;--acc:#62cbe0;--on:#082029}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:20px;font:16px/1.5 "Avenir Next","Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px;align-items:start}
+.dev{background:var(--card);border:6px solid var(--ink);border-radius:24px;padding:16px;text-align:center}
+.dev.pc{border-radius:8px;border-bottom-width:18px}
+img{width:72px;height:72px;border-radius:18px}
+input,select,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--mute);background:var(--card);color:var(--ink);max-width:100%}
+button{background:var(--acc);color:var(--on);border:0;cursor:pointer;margin:3px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px}
+p,small{color:var(--mute)}
+</style>
+</head>
+<body>
+<main id="hub">
+<h1>DeviceHub</h1>
+<p>Seznam zařízení a odkazy na jejich aplikace. Obrazovky tato stránka sama nepřenáší, k tomu slouží programy níže.</p>
+<form id="add">
+<input id="name" placeholder="Zařízení, např. iPhone 14" required>
+<input id="title" placeholder="Název aplikace" required>
+<select id="type"><option value="ios">iPhone</option><option value="android">Android</option><option value="pc">Počítač</option></select>
+<label>Logo <input id="logo" type="file" accept="image/*"></label>
+<button>Přidat zařízení</button>
+</form>
+<div class="grid" id="grid"></div>
+<h2>Jak vidět obrazovky na Windows 11</h2>
+<p><b>iPhone:</b> nainstalujte AirPlay přijímač (např. UxPlay) a na iPhonu zvolte Zrcadlení obrazovky.</p>
+<p><b>Android a druhé Windows PC:</b> na hlavním počítači otevřete Bezdrátový displej, na druhém zařízení zvolte odesílání obrazovky (ve Windows Win + K).</p>
+<p><b>Více počítačů a Androidů najednou:</b> RustDesk, každé zařízení v samostatném okně. Připojujte jen zařízení, jejichž majitel s tím souhlasí.</p>
+<p><b>MacBook s Big Sur:</b> iPhone nejjednodušeji kabelem přes QuickTime Player (Soubor, Nový filmový záznam).</p>
+<button id="exp">Stáhnout zálohu</button> <label>Nahrát zálohu <input id="imp" type="file" accept=".json"></label>
+</main>
+<main id="app" hidden style="text-align:center;padding-top:40px">
+<img id="aicon" alt=""><h1 id="aname"></h1><p id="ahelp"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
+const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0))));
+function icon(letter,file){return new Promise(done=>{
+  const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');
+  x.fillStyle='#0b6e8a';x.fillRect(0,0,180,180);
+  if(!file){x.fillStyle='#fff';x.font='bold 100px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(letter.toUpperCase(),90,96);return done(c.toDataURL('image/jpeg',.8))}
+  const i=new Image();i.onload=()=>{const s=Math.min(i.width,i.height);x.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,180,180);done(c.toDataURL('image/jpeg',.8))};
+  i.onerror=()=>icon(letter).then(done);i.src=URL.createObjectURL(file)})}
+if(location.hash.startsWith('#app=')){
+  try{const d=dec(location.hash.slice(5));$('hub').hidden=true;$('app').hidden=false;
+    document.title=$('aname').textContent=d.title;$('aicon').src=d.icon;
+    for(const rel of ['apple-touch-icon','icon']){const l=document.createElement('link');l.rel=rel;l.href=d.icon;document.head.append(l)}
+    $('ahelp').textContent=d.type==='ios'?'Pro instalaci otevřete v Safari: Sdílet, potom Přidat na plochu.':d.type==='android'?'Pro instalaci otevřete v Chrome: nabídka ⋮, potom Přidat na plochu.':'V Chrome nebo Edge si tuto stránku uložte jako zástupce.';
+  }catch(e){$('hub').querySelector('p').textContent='Odkaz je poškozený, vytvořte ho znovu.'}
+}
+addEventListener('hashchange',()=>location.reload());
+let list=[];try{list=JSON.parse(localStorage.getItem('devicehub'))||[]}catch(e){}
+function save(){try{localStorage.setItem('devicehub',JSON.stringify(list))}catch(e){}render()}
+function btn(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
+function render(){$('grid').replaceChildren(...list.map((d,n)=>{
+  const el=document.createElement('div');el.className='dev '+(d.type==='pc'?'pc':'');
+  const img=new Image();img.src=d.icon;img.alt='';
+  const h=document.createElement('h3');h.textContent=d.title;
+  const s=document.createElement('small');s.textContent=d.name;
+  const url=location.href.split('#')[0]+'#app='+enc(d);
+  el.append(img,h,s,document.createElement('br'),
+    btn('Kopírovat odkaz',e=>navigator.clipboard.writeText(url).then(()=>e.target.textContent='Zkopírováno',()=>prompt('Zkopírujte odkaz',url))),
+    btn('Smazat',()=>{if(confirm('Smazat '+d.name+'?')){list.splice(n,1);save()}}));
+  return el}))}
+$('add').onsubmit=async e=>{e.preventDefault();const title=$('title').value;
+  list.push({name:$('name').value,title,type:$('type').value,icon:await icon(title[0],$('logo').files[0])});e.target.reset();save()};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(list)],{type:'application/json'}));a.download='devices.json';a.click()};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d))throw 0;list=d;save()}catch(x){alert('Soubor není platná záloha.')}};
+render();
+</script>
+</body>
+</html>
